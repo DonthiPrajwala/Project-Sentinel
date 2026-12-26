@@ -1,0 +1,1519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Sentinel - Fraud Prevention System</title>
+    
+    <!-- Face API.js -->
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #3498db 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            border-left: 4px solid #3498db;
+        }
+
+        .card h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 1.4em;
+        }
+
+        .transaction-form {
+            background: #f8f9fa;
+            padding: 30px;
+            border-radius: 10px;
+            margin: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e1e8ed;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        .recipient-type-group {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 10px;
+            align-items: end;
+        }
+
+        .recipient-input-group {
+            display: none;
+        }
+
+        .recipient-input-group.active {
+            display: block;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.4);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-weight: 500;
+        }
+
+        .alert-warning {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+        }
+
+        .alert-danger {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+
+        .alert-success {
+            background: #d1edff;
+            border: 1px solid #b3d9ff;
+            color: #155724;
+        }
+
+        .risk-indicator {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .risk-low { background: #d4edda; color: #155724; }
+        .risk-medium { background: #fff3cd; color: #856404; }
+        .risk-high { background: #f8d7da; color: #721c24; }
+
+        .transaction-log {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #e1e8ed;
+            border-radius: 8px;
+            padding: 15px;
+            background: white;
+        }
+
+        .log-entry {
+            padding: 10px;
+            border-bottom: 1px solid #e1e8ed;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        .fraud-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+            animation: modalAppear 0.3s ease-out;
+        }
+
+        @keyframes modalAppear {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .verification-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .verification-btn {
+            padding: 15px;
+            border: 2px solid #3498db;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .verification-btn:hover {
+            background: #3498db;
+            color: white;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+        }
+
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #3498db;
+        }
+
+        .stat-label {
+            color: #7f8c8d;
+            font-size: 0.9em;
+        }
+
+        /* RISK RECEIPT STYLES */
+        .risk-receipt {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .receipt-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            animation: modalAppear 0.3s ease-out;
+        }
+
+        .receipt-header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e1e8ed;
+        }
+
+        .receipt-header h2 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .risk-breakdown {
+            margin: 20px 0;
+        }
+
+        .risk-category {
+            margin: 15px 0;
+            padding: 15px;
+            border-radius: 8px;
+            background: #f8f9fa;
+            border-left: 4px solid #3498db;
+        }
+
+        .risk-category.high {
+            border-left-color: #e74c3c;
+            background: #fdf2f2;
+        }
+
+        .risk-category.medium {
+            border-left-color: #f39c12;
+            background: #fef9e7;
+        }
+
+        .risk-category.low {
+            border-left-color: #27ae60;
+            background: #f0f9f0;
+        }
+
+        .category-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .category-title {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .category-score {
+            font-weight: bold;
+            padding: 3px 10px;
+            border-radius: 15px;
+            font-size: 0.9em;
+        }
+
+        .risk-factor {
+            margin: 8px 0;
+            padding-left: 15px;
+            position: relative;
+        }
+
+        .risk-factor:before {
+            content: "•";
+            position: absolute;
+            left: 0;
+            color: #7f8c8d;
+        }
+
+        .receipt-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 25px;
+            flex-wrap: wrap;
+        }
+
+        .receipt-summary {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            text-align: center;
+        }
+
+        .total-risk-score {
+            font-size: 2em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .risk-description {
+            font-size: 1.1em;
+            margin: 10px 0;
+            line-height: 1.5;
+        }
+
+        .password-step {
+            display: none;
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 4px solid #3498db;
+        }
+
+        .password-input {
+            margin: 15px 0;
+        }
+
+        .password-input input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e1e8ed;
+            border-radius: 8px;
+            font-size: 16px;
+            text-align: center;
+            letter-spacing: 3px;
+        }
+
+        /* Biometric Verification Styles */
+        .biometric-verification {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .biometric-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+            animation: modalAppear 0.3s ease-out;
+        }
+
+        .biometric-options {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .biometric-btn {
+            padding: 20px;
+            border: 2px solid #3498db;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+
+        .biometric-btn:hover {
+            background: #3498db;
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .biometric-icon {
+            font-size: 2em;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        /* Face Authentication Styles */
+        .face-auth-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .face-auth-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 600px;
+            width: 90%;
+            text-align: center;
+            animation: modalAppear 0.3s ease-out;
+        }
+
+        .face-auth-video {
+            margin: 20px auto;
+            border: 3px solid #00ff99;
+            border-radius: 12px;
+            display: block;
+        }
+
+        .face-auth-status {
+            margin: 15px 0;
+            font-size: 18px;
+            color: #ffcc00;
+            font-weight: bold;
+        }
+
+        .face-auth-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+
+        .face-auth-btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            background-color: #00ff99;
+            color: black;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .face-auth-btn:hover {
+            background-color: #00cc77;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛡️ Project Sentinel</h1>
+            <p>AI-Powered Real-Time Fraud Prevention System</p>
+        </div>
+
+        <div class="dashboard">
+            <div class="card">
+                <h3>🚨 System Status</h3>
+                <div id="systemStatus" class="alert alert-success">
+                    ✅ All systems operational - Monitoring transactions in real-time
+                </div>
+                <div class="stats">
+                    <div class="stat-card">
+                        <div class="stat-number" id="totalTransactions">0</div>
+                        <div class="stat-label">Total Transactions</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="blockedFraud">0</div>
+                        <div class="stat-label">Fraud Blocked</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="riskScore">0%</div>
+                        <div class="stat-label">Avg Risk Score</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>📊 Live Risk Dashboard</h3>
+                <div id="riskAlerts"></div>
+                <div class="transaction-log" id="transactionLog">
+                    <!-- Transaction logs will appear here -->
+                </div>
+            </div>
+        </div>
+
+        <div class="transaction-form">
+            <h3>💳 Simulate Transaction</h3>
+            <div class="form-group">
+                <label for="amount">Amount (₹)</label>
+                <input type="number" id="amount" placeholder="Enter transaction amount" value="5000">
+            </div>
+            
+            <!-- Recipient Type Selection -->
+            <div class="form-group">
+                <label for="recipientType">Recipient Type</label>
+                <div class="recipient-type-group">
+                    <select id="recipientType" onchange="toggleRecipientInput()">
+                        <option value="phone">Phone Number</option>
+                        <option value="upi">UPI ID</option>
+                        <option value="account">Account Number</option>
+                    </select>
+                    <div id="phoneInput" class="recipient-input-group active">
+                        <input type="text" id="recipientPhone" placeholder="Enter phone number (e.g., 9876543210)" value="9876543210" maxlength="10">
+                    </div>
+                    <div id="upiInput" class="recipient-input-group">
+                        <input type="text" id="recipientUPI" placeholder="Enter UPI ID (e.g., user@paytm)" value="user@paytm">
+                    </div>
+                    <div id="accountInput" class="recipient-input-group">
+                        <input type="text" id="recipientAccount" placeholder="Enter account number (e.g., 123456789012)" value="123456789012" maxlength="12">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="location">Transaction Location</label>
+                <select id="location">
+                    <option value="home_city">Home City</option>
+                    <option value="different_city">Different City</option>
+                    <option value="foreign">Foreign Country</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="device">Device Type</label>
+                <select id="device">
+                    <option value="primary">Primary Device</option>
+                    <option value="secondary">Secondary Device</option>
+                    <option value="new">New Device</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="otpBehavior">OTP Behavior</label>
+                <select id="otpBehavior">
+                    <option value="normal">Normal Entry</option>
+                    <option value="copypaste">Copy-Paste Detected</option>
+                    <option value="multiple">Multiple OTP Requests</option>
+                    <option value="screen_share">Screen Sharing Active</option>
+                </select>
+            </div>
+            
+            <!-- Password Step (Hidden Initially) -->
+            <div id="passwordStep" class="password-step">
+                <h4>🔒 Enter Password to Confirm Transaction</h4>
+                <div class="password-input">
+                    <input type="password" id="transactionPassword" placeholder="Enter your password" maxlength="6">
+                </div>
+                <button class="btn btn-success" onclick="confirmTransaction()">Confirm & Process</button>
+                <button class="btn btn-danger" onclick="cancelTransaction()">Cancel Transaction</button>
+            </div>
+
+            <!-- Main Action Button -->
+            <button class="btn" id="mainActionBtn" onclick="analyzeAndShowReceipt()">Analyze Transaction Risk</button>
+        </div>
+    </div>
+
+    <!-- Risk Receipt Modal -->
+    <div class="risk-receipt" id="riskReceipt">
+        <div class="receipt-content">
+            <div class="receipt-header">
+                <h2>📋 Transaction Risk Analysis</h2>
+                <p>Review the risk assessment before proceeding</p>
+            </div>
+            
+            <div id="receiptSummary" class="receipt-summary">
+                <!-- Summary will be filled dynamically -->
+            </div>
+            
+            <div class="risk-breakdown" id="riskBreakdown">
+                <!-- Risk breakdown will be filled dynamically -->
+            </div>
+            
+            <div class="receipt-actions">
+                <button class="btn btn-success" onclick="proceedToNextStep()">✅ Proceed Securely</button>
+                <button class="btn btn-warning" onclick="modifyTransaction()">✏️ Modify Transaction</button>
+                <button class="btn btn-danger" onclick="cancelTransaction()">❌ Cancel Transaction</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Biometric Verification Modal -->
+    <div class="biometric-verification" id="biometricVerification">
+        <div class="biometric-content">
+            <h2>🔒 Enhanced Security Required</h2>
+            <div class="alert alert-warning">
+                <strong>High-Risk Transaction Detected!</strong><br>
+                Additional biometric verification required for your security.
+            </div>
+            
+            <div class="biometric-options">
+                <button class="biometric-btn" onclick="startFaceAuthentication()">
+                    <span class="biometric-icon">📷</span>
+                    Face Recognition
+                </button>
+                <button class="biometric-btn" onclick="verifyVoice()">
+                    <span class="biometric-icon">🎤</span>
+                    Voice Verification
+                </button>
+            </div>
+            
+            <div class="receipt-actions">
+                <button class="btn btn-danger" onclick="cancelTransaction()">Cancel Transaction</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Face Authentication Modal -->
+    <div class="face-auth-modal" id="faceAuthModal">
+        <div class="face-auth-content">
+            <h2>📷 Face Authentication</h2>
+            <div class="alert alert-info">
+                <strong>Face Verification Required</strong><br>
+                Please register or verify your face to proceed.
+            </div>
+            
+            <video id="faceAuthVideo" width="480" height="360" autoplay muted class="face-auth-video"></video>
+            
+            <div class="face-auth-buttons">
+                <button class="face-auth-btn" onclick="registerFace()">Register Face</button>
+                <button class="face-auth-btn" onclick="verifyFace()">Verify Face</button>
+            </div>
+            
+            <div id="faceAuthStatus" class="face-auth-status">Loading face recognition models...</div>
+            
+            <div class="receipt-actions">
+                <button class="btn btn-success" onclick="faceVerifiedSuccess()" style="display:none;" id="faceSuccessBtn">Continue to Password</button>
+                <button class="btn btn-danger" onclick="closeFaceAuth()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Voice Verification Modal -->
+    <div class="face-auth-modal" id="voiceAuthModal">
+        <div class="face-auth-content">
+            <h2>🎤 Voice Authentication</h2>
+            <div class="alert alert-info">
+                <strong>Voice Verification Required</strong><br>
+                Please speak the verification phrase to proceed.
+            </div>
+            
+            <div style="font-size: 24px; margin: 20px 0; color: #3498db;">
+                🎤 "Verify My Transaction"
+            </div>
+            
+            <div class="face-auth-buttons">
+                <button class="face-auth-btn" onclick="startVoiceRecording()">Start Recording</button>
+                <button class="face-auth-btn" onclick="stopVoiceRecording()">Stop & Verify</button>
+            </div>
+            
+            <div id="voiceAuthStatus" class="face-auth-status">Click "Start Recording" to begin voice verification</div>
+            
+            <div class="receipt-actions">
+                <button class="btn btn-success" onclick="voiceVerifiedSuccess()" style="display:none;" id="voiceSuccessBtn">Continue to Password</button>
+                <button class="btn btn-danger" onclick="closeVoiceAuth()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Recipient Type Toggle Function
+        function toggleRecipientInput() {
+            const recipientType = document.getElementById('recipientType').value;
+            
+            // Hide all input groups
+            document.getElementById('phoneInput').classList.remove('active');
+            document.getElementById('upiInput').classList.remove('active');
+            document.getElementById('accountInput').classList.remove('active');
+            
+            // Show selected input group
+            document.getElementById(recipientType + 'Input').classList.add('active');
+        }
+
+        // Get recipient value based on selected type
+        function getRecipientValue() {
+            const recipientType = document.getElementById('recipientType').value;
+            
+            switch(recipientType) {
+                case 'phone':
+                    return document.getElementById('recipientPhone').value;
+                case 'upi':
+                    return document.getElementById('recipientUPI').value;
+                case 'account':
+                    return document.getElementById('recipientAccount').value;
+                default:
+                    return document.getElementById('recipientPhone').value;
+            }
+        }
+
+        // Rule-Based Fraud Detection Engine (No ML)
+        class FraudPreventionSystem {
+            constructor() {
+                this.transactionHistory = [];
+                this.userBehavior = {
+                    typicalAmount: 2500,
+                    typicalLocation: 'home_city',
+                    typicalTime: 'daytime'
+                };
+                this.stats = {
+                    totalTransactions: 0,
+                    blockedFraud: 0,
+                    totalRiskScore: 0
+                };
+                this.currentTransaction = null;
+                this.currentAnalysis = null;
+                this.biometricVerified = false; // NEW: Track biometric verification
+            }
+
+            analyzeTransaction(transaction) {
+                let riskScore = 0;
+                let riskFactors = [];
+                let categoryBreakdown = [];
+
+                // Amount Analysis
+                const amountRisk = this.analyzeAmount(transaction.amount);
+                riskScore += amountRisk.score;
+                riskFactors.push(...amountRisk.factors);
+                categoryBreakdown.push(amountRisk);
+
+                // Location Analysis
+                const locationRisk = this.analyzeLocation(transaction.location);
+                riskScore += locationRisk.score;
+                riskFactors.push(...locationRisk.factors);
+                categoryBreakdown.push(locationRisk);
+
+                // Device Analysis
+                const deviceRisk = this.analyzeDevice(transaction.device);
+                riskScore += deviceRisk.score;
+                riskFactors.push(...deviceRisk.factors);
+                categoryBreakdown.push(deviceRisk);
+
+                // OTP Behavior Analysis
+                const otpRisk = this.analyzeOTPBehavior(transaction.otpBehavior);
+                riskScore += otpRisk.score;
+                riskFactors.push(...otpRisk.factors);
+                categoryBreakdown.push(otpRisk);
+
+                // Time Analysis
+                const timeRisk = this.analyzeTime();
+                riskScore += timeRisk.score;
+                riskFactors.push(...timeRisk.factors);
+                categoryBreakdown.push(timeRisk);
+
+                // Recipient Analysis
+                const recipientRisk = this.analyzeRecipient(transaction.recipient, transaction.recipientType);
+                riskScore += recipientRisk.score;
+                riskFactors.push(...recipientRisk.factors);
+                categoryBreakdown.push(recipientRisk);
+
+                return {
+                    riskScore: Math.min(riskScore, 100),
+                    riskFactors,
+                    categoryBreakdown,
+                    isHighRisk: riskScore > 50,
+                    isVeryHighRisk: riskScore > 60, // Changed to 60%
+                    isMediumRisk: riskScore > 25 && riskScore <= 50,
+                    isLowRisk: riskScore > 0 && riskScore <= 25,
+                    isZeroRisk: riskScore === 0
+                };
+            }
+
+            analyzeAmount(amount) {
+                let score = 0;
+                let factors = [];
+                
+                if (amount > this.userBehavior.typicalAmount * 5) {
+                    score += 35;
+                    factors.push("Amount is 5x higher than your typical transactions");
+                } else if (amount > this.userBehavior.typicalAmount * 3) {
+                    score += 25;
+                    factors.push("Amount is 3x higher than your typical transactions");
+                } else if (amount > this.userBehavior.typicalAmount * 2) {
+                    score += 15;
+                    factors.push("Amount is 2x higher than your typical transactions");
+                }
+
+                if (amount > 50000) {
+                    score += 10;
+                    factors.push("Very large transaction amount (over ₹50,000)");
+                }
+
+                return {
+                    category: "Amount Analysis",
+                    score: score,
+                    factors: factors,
+                    level: this.getRiskLevel(score)
+                };
+            }
+
+            analyzeLocation(location) {
+                let score = 0;
+                let factors = [];
+                
+                if (location === 'foreign') {
+                    score += 25;
+                    factors.push("Transaction from foreign country");
+                } else if (location === 'different_city') {
+                    score += 15;
+                    factors.push("Transaction from different city than usual");
+                }
+
+                return {
+                    category: "Location Analysis",
+                    score: score,
+                    factors: factors,
+                    level: this.getRiskLevel(score)
+                };
+            }
+
+            analyzeDevice(device) {
+                let score = 0;
+                let factors = [];
+                
+                if (device === 'new') {
+                    score += 20;
+                    factors.push("New/unrecognized device detected");
+                } else if (device === 'secondary') {
+                    score += 10;
+                    factors.push("Secondary device used (not your primary device)");
+                }
+
+                return {
+                    category: "Device Analysis",
+                    score: score,
+                    factors: factors,
+                    level: this.getRiskLevel(score)
+                };
+            }
+
+            analyzeOTPBehavior(otpBehavior) {
+                let score = 0;
+                let factors = [];
+                
+                switch(otpBehavior) {
+                    case 'screen_share':
+                        score += 35;
+                        factors.push("Screen sharing detected - high security risk");
+                        break;
+                    case 'copypaste':
+                        score += 25;
+                        factors.push("OTP copy-paste detected - possible malware");
+                        break;
+                    case 'multiple':
+                        score += 20;
+                        factors.push("Multiple OTP requests - potential brute force attack");
+                        break;
+                }
+
+                return {
+                    category: "OTP Behavior Analysis",
+                    score: score,
+                    factors: factors,
+                    level: this.getRiskLevel(score)
+                };
+            }
+
+            analyzeTime() {
+                let score = 0;
+                let factors = [];
+                const hour = new Date().getHours();
+                
+                if (hour < 6 || hour > 23) {
+                    score += 15;
+                    factors.push("Unusual transaction time (outside normal banking hours)");
+                }
+
+                return {
+                    category: "Time Analysis",
+                    score: score,
+                    factors: factors,
+                    level: this.getRiskLevel(score)
+                };
+            }
+
+            analyzeRecipient(recipient, recipientType) {
+                let score = 0;
+                let factors = [];
+                
+                // Check for suspicious patterns based on recipient type
+                if (recipientType === 'phone' && (recipient.includes('9999') || recipient.includes('0000'))) {
+                    score += 20;
+                    factors.push("Suspicious phone number pattern detected");
+                } else if (recipientType === 'account' && (recipient.includes('9999') || recipient.includes('0000'))) {
+                    score += 25;
+                    factors.push("Suspicious account number pattern detected");
+                } else if (recipientType === 'upi' && recipient.includes('fraud')) {
+                    score += 30;
+                    factors.push("Suspicious UPI ID pattern detected");
+                }
+
+                // Check if first-time recipient
+                const isFirstTime = !this.transactionHistory.some(t => t.recipient === recipient && t.recipientType === recipientType);
+                if (isFirstTime) {
+                    score += 10;
+                    factors.push("First time sending to this recipient");
+                }
+
+                return {
+                    category: "Recipient Analysis",
+                    score: score,
+                    factors: factors,
+                    level: this.getRiskLevel(score)
+                };
+            }
+
+            getRiskLevel(score) {
+                if (score > 25) return 'high';
+                if (score > 10) return 'medium';
+                return 'low';
+            }
+
+            logTransaction(transaction, analysis) {
+                const logEntry = {
+                    id: this.transactionHistory.length + 1,
+                    timestamp: new Date().toLocaleTimeString(),
+                    amount: transaction.amount,
+                    recipient: transaction.recipient,
+                    recipientType: transaction.recipientType,
+                    riskScore: analysis.riskScore,
+                    status: analysis.isHighRisk ? 'BLOCKED' : 'PROCESSED'
+                };
+
+                this.transactionHistory.unshift(logEntry);
+                this.updateStats(analysis.riskScore, analysis.isHighRisk);
+                return logEntry;
+            }
+
+            updateStats(riskScore, isBlocked) {
+                this.stats.totalTransactions++;
+                this.stats.totalRiskScore += riskScore;
+                if (isBlocked) {
+                    this.stats.blockedFraud++;
+                }
+            }
+
+            getStats() {
+                return {
+                    ...this.stats,
+                    avgRiskScore: this.stats.totalTransactions > 0 ? 
+                        Math.round(this.stats.totalRiskScore / this.stats.totalTransactions) : 0
+                };
+            }
+
+            // NEW: Mark biometric as verified
+            markBiometricVerified() {
+                this.biometricVerified = true;
+            }
+
+            // NEW: Check if biometric is verified
+            isBiometricVerified() {
+                return this.biometricVerified;
+            }
+
+            // NEW: Reset biometric verification for new transaction
+            resetBiometricVerification() {
+                this.biometricVerified = false;
+            }
+        }
+
+        // Initialize the system
+        const fraudSystem = new FraudPreventionSystem();
+
+        // Face Authentication Variables
+        let registeredFaceDescriptor = null;
+        let faceAuthVideo = null;
+
+        // Voice Authentication Variables
+        let voiceRecorder = null;
+        let audioChunks = [];
+
+        // Initialize Face Authentication
+        function initializeFaceAuth() {
+            faceAuthVideo = document.getElementById('faceAuthVideo');
+            
+            // Load face recognition models
+            Promise.all([
+                faceapi.nets.tinyFaceDetector.loadFromUri('https://justadudewhohacks.github.io/face-api.js/models'),
+                faceapi.nets.faceLandmark68Net.loadFromUri('https://justadudewhohacks.github.io/face-api.js/models'),
+                faceapi.nets.faceRecognitionNet.loadFromUri('https://justadudewhohacks.github.io/face-api.js/models')
+            ]).then(() => {
+                startFaceAuthVideo();
+                updateFaceAuthStatus("✅ Face models loaded! You can register or verify your face.");
+            }).catch(err => {
+                console.error("Face model loading failed:", err);
+                updateFaceAuthStatus("❌ Error loading face recognition models.");
+            });
+        }
+
+        function startFaceAuthVideo() {
+            navigator.mediaDevices.getUserMedia({ video: {} })
+                .then(stream => {
+                    faceAuthVideo.srcObject = stream;
+                    console.log("Face authentication camera started successfully.");
+                })
+                .catch(err => {
+                    console.error("Face authentication camera access denied:", err);
+                    updateFaceAuthStatus("⚠️ Camera access blocked! Please allow camera permissions.");
+                });
+        }
+
+        function updateFaceAuthStatus(message) {
+            document.getElementById('faceAuthStatus').innerText = message;
+        }
+
+        // Face Authentication Functions
+        async function registerFace() {
+            const detections = await faceapi.detectSingleFace(faceAuthVideo, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
+            if (!detections) {
+                updateFaceAuthStatus("⚠️ No face detected! Please look directly at the camera.");
+                return;
+            }
+
+            registeredFaceDescriptor = detections.descriptor;
+            localStorage.setItem("registeredFace", JSON.stringify(Array.from(registeredFaceDescriptor)));
+            updateFaceAuthStatus("✅ Face registered successfully! You can now verify.");
+        }
+
+        async function verifyFace() {
+            const storedFace = localStorage.getItem("registeredFace");
+            if (!storedFace) {
+                updateFaceAuthStatus("⚠️ Please register your face first!");
+                return;
+            }
+
+            const detections = await faceapi.detectSingleFace(faceAuthVideo, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
+            if (!detections) {
+                updateFaceAuthStatus("⚠️ No face detected! Please look at the camera.");
+                return;
+            }
+
+            const distance = faceapi.euclideanDistance(new Float32Array(JSON.parse(storedFace)), detections.descriptor);
+
+            if (distance < 0.5) {
+                updateFaceAuthStatus("✅ Face Verified! Authentication successful.");
+                document.getElementById('faceAuthStatus').style.color = "#27ae60";
+                document.getElementById('faceSuccessBtn').style.display = 'inline-block';
+                
+                // NEW: Mark biometric as verified and proceed to password
+                fraudSystem.markBiometricVerified();
+                return true;
+            } else {
+                updateFaceAuthStatus("❌ Face Not Matched! Please try again.");
+                document.getElementById('faceAuthStatus').style.color = "#e74c3c";
+                return false;
+            }
+        }
+
+        function startFaceAuthentication() {
+            document.getElementById('biometricVerification').style.display = 'none';
+            document.getElementById('faceAuthModal').style.display = 'flex';
+            initializeFaceAuth();
+        }
+
+        function faceVerifiedSuccess() {
+            closeFaceAuth();
+            proceedToPassword();
+        }
+
+        function closeFaceAuth() {
+            document.getElementById('faceAuthModal').style.display = 'none';
+            // Stop camera stream
+            if (faceAuthVideo && faceAuthVideo.srcObject) {
+                faceAuthVideo.srcObject.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        // Voice Authentication Functions
+        function startVoiceRecording() {
+            navigator.mediaDevices.getUserMedia({ audio: true })
+                .then(stream => {
+                    voiceRecorder = new MediaRecorder(stream);
+                    audioChunks = [];
+                    
+                    voiceRecorder.ondataavailable = (event) => {
+                        audioChunks.push(event.data);
+                    };
+                    
+                    voiceRecorder.start();
+                    document.getElementById('voiceAuthStatus').innerText = "🎤 Recording... Please say: 'Verify My Transaction'";
+                })
+                .catch(err => {
+                    console.error("Microphone access denied:", err);
+                    document.getElementById('voiceAuthStatus').innerText = "⚠️ Microphone access blocked!";
+                });
+        }
+
+        function stopVoiceRecording() {
+            if (voiceRecorder && voiceRecorder.state !== 'inactive') {
+                voiceRecorder.stop();
+                document.getElementById('voiceAuthStatus').innerText = "🔍 Analyzing voice...";
+                
+                // Simulate voice verification
+                setTimeout(() => {
+                    const isVoiceVerified = Math.random() > 0.3; // 70% success rate
+                    
+                    if (isVoiceVerified) {
+                        document.getElementById('voiceAuthStatus').innerText = "✅ Voice Verified! Authentication successful.";
+                        document.getElementById('voiceAuthStatus').style.color = "#27ae60";
+                        document.getElementById('voiceSuccessBtn').style.display = 'inline-block';
+                        
+                        // NEW: Mark biometric as verified and proceed to password
+                        fraudSystem.markBiometricVerified();
+                    } else {
+                        document.getElementById('voiceAuthStatus').innerText = "❌ Voice not recognized! Please try again.";
+                        document.getElementById('voiceAuthStatus').style.color = "#e74c3c";
+                    }
+                }, 2000);
+            }
+        }
+
+        function verifyVoice() {
+            document.getElementById('biometricVerification').style.display = 'none';
+            document.getElementById('voiceAuthModal').style.display = 'flex';
+        }
+
+        function voiceVerifiedSuccess() {
+            closeVoiceAuth();
+            proceedToPassword();
+        }
+
+        function closeVoiceAuth() {
+            document.getElementById('voiceAuthModal').style.display = 'none';
+            // Stop microphone stream
+            if (voiceRecorder && voiceRecorder.stream) {
+                voiceRecorder.stream.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        // Frontend Functions
+        function analyzeAndShowReceipt() {
+            // NEW: Reset biometric verification for new transaction
+            fraudSystem.resetBiometricVerification();
+
+            const transaction = {
+                amount: parseInt(document.getElementById('amount').value),
+                recipient: getRecipientValue(),
+                recipientType: document.getElementById('recipientType').value,
+                location: document.getElementById('location').value,
+                device: document.getElementById('device').value,
+                otpBehavior: document.getElementById('otpBehavior').value
+            };
+
+            // Store current transaction for later processing
+            fraudSystem.currentTransaction = transaction;
+
+            // Rule-Based Analysis (No ML)
+            const analysis = fraudSystem.analyzeTransaction(transaction);
+            fraudSystem.currentAnalysis = analysis;
+
+            // NEW LOGIC: Different flows based on risk level
+            if (analysis.isZeroRisk) {
+                // 0% risk - Skip receipt, go directly to password
+                proceedToPassword();
+            } else if (analysis.isVeryHighRisk) {
+                // >60% risk - Show receipt first, then force biometric
+                showRiskReceipt(transaction, analysis);
+            } else {
+                // 1-60% risk - Show receipt as normal
+                showRiskReceipt(transaction, analysis);
+            }
+        }
+
+        function showRiskReceipt(transaction, analysis) {
+            const receipt = document.getElementById('riskReceipt');
+            const summary = document.getElementById('receiptSummary');
+            const breakdown = document.getElementById('riskBreakdown');
+
+            // Format recipient display based on type
+            let recipientDisplay = transaction.recipient;
+            if (transaction.recipientType === 'phone') {
+                recipientDisplay = `📱 ${transaction.recipient}`;
+            } else if (transaction.recipientType === 'upi') {
+                recipientDisplay = `💸 ${transaction.recipient}`;
+            } else if (transaction.recipientType === 'account') {
+                recipientDisplay = `🏦 ${transaction.recipient}`;
+            }
+
+            // Build summary
+            let summaryHTML = `
+                <div class="total-risk-score" style="color: ${getRiskColor(analysis.riskScore)}">
+                    ${analysis.riskScore}% Risk Score
+                </div>
+                <div class="risk-description">
+                    ${getRiskDescription(analysis.riskScore)}
+                </div>
+                <div><strong>Transaction Details:</strong> ₹${transaction.amount.toLocaleString()} to ${recipientDisplay}</div>
+            `;
+            summary.innerHTML = summaryHTML;
+
+            // Build risk breakdown
+            let breakdownHTML = '<h4>🔍 Risk Breakdown:</h4>';
+            analysis.categoryBreakdown.forEach(category => {
+                if (category.score > 0) {
+                    breakdownHTML += `
+                        <div class="risk-category ${category.level}">
+                            <div class="category-header">
+                                <span class="category-title">${category.category}</span>
+                                <span class="category-score risk-${category.level}">${category.score} points</span>
+                            </div>
+                            ${category.factors.map(factor => `<div class="risk-factor">${factor}</div>`).join('')}
+                        </div>
+                    `;
+                }
+            });
+            
+            breakdown.innerHTML = breakdownHTML;
+            receipt.style.display = 'flex';
+        }
+
+        function proceedToNextStep() {
+            const analysis = fraudSystem.currentAnalysis;
+            
+            // NEW LOGIC: Check risk level and route accordingly
+            if (analysis.isVeryHighRisk) {
+                // >60% risk - Force biometric verification BEFORE password
+                document.getElementById('riskReceipt').style.display = 'none';
+                showBiometricVerification();
+            } else {
+                // 1-60% risk - Go to password as normal
+                proceedToPassword();
+            }
+        }
+
+        function proceedToPassword() {
+            // Hide all modals and show password step
+            document.getElementById('riskReceipt').style.display = 'none';
+            document.getElementById('biometricVerification').style.display = 'none';
+            document.getElementById('faceAuthModal').style.display = 'none';
+            document.getElementById('voiceAuthModal').style.display = 'none';
+            document.getElementById('passwordStep').style.display = 'block';
+            document.getElementById('mainActionBtn').style.display = 'none';
+            document.getElementById('transactionPassword').focus();
+        }
+
+        function showBiometricVerification() {
+            document.getElementById('biometricVerification').style.display = 'flex';
+        }
+
+        function confirmTransaction() {
+            const password = document.getElementById('transactionPassword').value;
+            if (!password) {
+                alert('Please enter your password to confirm the transaction.');
+                return;
+            }
+
+            // Process the transaction
+            const transaction = fraudSystem.currentTransaction;
+            const analysis = fraudSystem.currentAnalysis;
+
+            const logEntry = fraudSystem.logTransaction(transaction, analysis);
+
+            // Update UI
+            updateTransactionLog(logEntry);
+            updateDashboard();
+
+            // Reset form
+            document.getElementById('passwordStep').style.display = 'none';
+            document.getElementById('mainActionBtn').style.display = 'block';
+            document.getElementById('transactionPassword').value = '';
+
+            // NEW: No additional verification after password for >60% risk
+            // Directly show success/fraud alert based on risk
+            if (analysis.isHighRisk) {
+                showFraudAlert(transaction, analysis);
+            } else {
+                showSuccessAlert(transaction, analysis);
+            }
+        }
+
+        function modifyTransaction() {
+            // Close receipt and allow user to modify details
+            document.getElementById('riskReceipt').style.display = 'none';
+            document.getElementById('biometricVerification').style.display = 'none';
+            document.getElementById('faceAuthModal').style.display = 'none';
+            document.getElementById('voiceAuthModal').style.display = 'none';
+        }
+
+        function cancelTransaction() {
+            // Close all modals and reset
+            document.getElementById('riskReceipt').style.display = 'none';
+            document.getElementById('fraudModal').style.display = 'none';
+            document.getElementById('biometricVerification').style.display = 'none';
+            document.getElementById('faceAuthModal').style.display = 'none';
+            document.getElementById('voiceAuthModal').style.display = 'none';
+            document.getElementById('passwordStep').style.display = 'none';
+            document.getElementById('mainActionBtn').style.display = 'block';
+            document.getElementById('transactionPassword').value = '';
+            
+            alert('❌ Transaction cancelled. Your funds are safe.');
+        }
+
+        function showFraudAlert(transaction, analysis) {
+            const modal = document.getElementById('fraudModal');
+            const fraudDetails = document.getElementById('fraudDetails');
+            
+            // Format recipient display
+            let recipientDisplay = transaction.recipient;
+            if (transaction.recipientType === 'phone') {
+                recipientDisplay = `Phone: ${transaction.recipient}`;
+            } else if (transaction.recipientType === 'upi') {
+                recipientDisplay = `UPI: ${transaction.recipient}`;
+            } else if (transaction.recipientType === 'account') {
+                recipientDisplay = `Account: ${transaction.recipient}`;
+            }
+            
+            let detailsHTML = `
+                <div class="alert alert-warning">
+                    <strong>Risk Score: <span class="risk-indicator risk-high">${analysis.riskScore}%</span></strong><br>
+                    <strong>Amount:</strong> ₹${transaction.amount.toLocaleString()}<br>
+                    <strong>Recipient:</strong> ${recipientDisplay}<br>
+                    <strong>High-Risk Factors:</strong><br>
+                    <ul style="text-align: left; margin: 10px 0;">
+            `;
+            
+            analysis.riskFactors.forEach(factor => {
+                detailsHTML += `<li>${factor}</li>`;
+            });
+            
+            detailsHTML += `</ul></div>`;
+            
+            fraudDetails.innerHTML = detailsHTML;
+            modal.style.display = 'flex';
+        }
+
+        function showSuccessAlert(transaction, analysis) {
+            let riskClass = 'risk-low';
+            if (analysis.riskScore > 50) riskClass = 'risk-high';
+            else if (analysis.riskScore > 25) riskClass = 'risk-medium';
+
+            // Format recipient display
+            let recipientDisplay = transaction.recipient;
+            if (transaction.recipientType === 'phone') {
+                recipientDisplay = `Phone: ${transaction.recipient}`;
+            } else if (transaction.recipientType === 'upi') {
+                recipientDisplay = `UPI: ${transaction.recipient}`;
+            } else if (transaction.recipientType === 'account') {
+                recipientDisplay = `Account: ${transaction.recipient}`;
+            }
+
+            alert(`✅ Transaction Successful!\nAmount: ₹${transaction.amount.toLocaleString()}\nTo: ${recipientDisplay}\nRisk Score: ${analysis.riskScore}%`);
+        }
+
+        // Helper functions
+        function getRiskColor(score) {
+            if (score > 60) return '#e74c3c';
+            if (score > 50) return '#e67e22';
+            if (score > 25) return '#f39c12';
+            return '#27ae60';
+        }
+
+        function getRiskDescription(score) {
+            if (score > 60) return 'Very High Risk - Biometric verification required';
+            if (score > 50) return 'High Risk - Multiple suspicious patterns detected';
+            if (score > 25) return 'Medium Risk - Some unusual activity detected';
+            if (score > 0) return 'Low Risk - Minor concerns detected';
+            return 'No Risk - Transaction appears completely normal';
+        }
+
+        function updateTransactionLog(logEntry) {
+            const logContainer = document.getElementById('transactionLog');
+            let riskClass = 'risk-low';
+            if (logEntry.riskScore > 50) riskClass = 'risk-high';
+            else if (logEntry.riskScore > 25) riskClass = 'risk-medium';
+
+            // Format recipient display
+            let recipientDisplay = logEntry.recipient;
+            let recipientIcon = '👤';
+            if (logEntry.recipientType === 'phone') {
+                recipientIcon = '📱';
+            } else if (logEntry.recipientType === 'upi') {
+                recipientIcon = '💸';
+            } else if (logEntry.recipientType === 'account') {
+                recipientIcon = '🏦';
+            }
+
+            const logElement = document.createElement('div');
+            logElement.className = 'log-entry';
+            logElement.innerHTML = `
+                <div>
+                    <strong>₹${logEntry.amount.toLocaleString()}</strong> ${recipientIcon} ${logEntry.recipient}
+                    <br><small>${logEntry.timestamp}</small>
+                </div>
+                <div>
+                    <span class="risk-indicator ${riskClass}">${logEntry.riskScore}%</span>
+                    <div style="color: ${logEntry.status === 'BLOCKED' ? '#e74c3c' : '#27ae60'}; font-weight: bold;">
+                        ${logEntry.status}
+                    </div>
+                </div>
+            `;
+            
+            logContainer.insertBefore(logElement, logContainer.firstChild);
+        }
+
+        function updateDashboard() {
+            const stats = fraudSystem.getStats();
+            document.getElementById('totalTransactions').textContent = stats.totalTransactions;
+            document.getElementById('blockedFraud').textContent = stats.blockedFraud;
+            document.getElementById('riskScore').textContent = stats.avgRiskScore + '%';
+        }
+
+        // Simulate some initial activity
+        setTimeout(() => {
+            const sampleTransactions = [
+                { amount: 1500, recipient: '9876543210', recipientType: 'phone', location: 'home_city', device: 'primary', otpBehavior: 'normal' },
+                { amount: 50000, recipient: 'fraud@upi', recipientType: 'upi', location: 'foreign', device: 'new', otpBehavior: 'screen_share' },
+                { amount: 2500, recipient: '999988887766', recipientType: 'account', location: 'different_city', device: 'secondary', otpBehavior: 'copypaste' }
+            ];
+
+            sampleTransactions.forEach((transaction, index) => {
+                setTimeout(() => {
+                    const analysis = fraudSystem.analyzeTransaction(transaction);
+                    const logEntry = fraudSystem.logTransaction(transaction, analysis);
+                    updateTransactionLog(logEntry);
+                    updateDashboard();
+                }, index * 1000);
+            });
+        }, 2000);
+    </script>
+</body>
+</html>
